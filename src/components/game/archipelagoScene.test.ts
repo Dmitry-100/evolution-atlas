@@ -42,6 +42,36 @@ describe("archipelago scenery", () => {
     ocean.water.material.dispose();
   });
 
+  it("restores exactly the same shadow casters after cancelling a local card", () => {
+    const islands = ISLAND_CENTERS.map(() => new THREE.Group());
+    const effects = createWorldEffects(
+      new THREE.Scene(),
+      islands,
+      islands.map(() => new THREE.Mesh()),
+      islands.map(() => []),
+      heightAt,
+      new THREE.DataTexture(),
+    );
+    const state = createExpedition(146);
+    function shadows(card?: number) {
+      const draft = card === undefined ? [] : [{ card, region: 0 }];
+      effects.update({ ...state, draft }, 0, true);
+      effects.animate(0, 0, true);
+      islands[0].updateMatrixWorld();
+      const matrices: number[][] = [];
+      islands[0].traverseVisible((obj) => {
+        if (obj.castShadow) matrices.push(obj.matrixWorld.toArray());
+      });
+      return matrices;
+    }
+    const before = shadows();
+    for (const card of [3, 4, 5, 6, 7]) {
+      expect(shadows(card)).not.toEqual(before);
+      expect(shadows()).toEqual(before);
+    }
+    effects.dispose();
+  });
+
   it("tints every vegetation layer during crises and restores its original colors", () => {
     const populate = sceneryKit();
     const islands = ISLAND_CENTERS.map(() => new THREE.Group());

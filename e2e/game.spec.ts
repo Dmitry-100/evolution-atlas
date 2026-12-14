@@ -82,7 +82,9 @@ test("game starts, plans real migration, persists the draft and resolves exactly
 test("the complete campaign works without a backend or network after loading", async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  // The full 18-turn run draws each report and the following planning
+  // phase using software WebGL on hosted Linux runners.
+  test.setTimeout(process.env.CI ? 180_000 : 60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await enter(page, createGame(123));
   await page.context().setOffline(true);

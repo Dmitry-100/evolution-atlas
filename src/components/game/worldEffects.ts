@@ -556,6 +556,10 @@ export function createWorldEffects(
       0.07,
       0,
     );
+    // The pulse is a UI marker. Even at zero opacity Three can draw it
+    // into the shadow map, darkening rocks after a preview is cancelled.
+    glow.castShadow = false;
+    glow.visible = false;
     glow.rotation.x = -Math.PI / 2;
     return {
       overlay,
@@ -817,7 +821,8 @@ export function createWorldEffects(
               (kind === "seedbank" && effect.kind === "seeds") ||
               (kind === "food" && effect.kind === "shoots")),
         );
-        if (active && !feature.target) item.pulse = time + 2.4;
+        if (active && !feature.target && !immediate) item.pulse = time + 2.4;
+        if (!active && feature.planned) item.pulse = 0;
         feature.target = active ? 1 : 0;
         feature.planned = active?.planned ?? false;
         feature.ring.visible = feature.planned;
@@ -980,10 +985,14 @@ export function createWorldEffects(
         wave.position.y = 0.1 + Math.sin(time * 1.7 + n) * 0.055;
       });
       const remaining = Math.max(0, item.pulse - time);
-      (item.glow.material as THREE.MeshBasicMaterial).opacity = immediate
-        ? 0
-        : Math.min(0.65, remaining * 0.25);
-      item.glow.scale.setScalar(1 + (1 - remaining / 3) * 0.23);
+      item.glow.visible = !immediate && remaining > 0;
+      if (item.glow.visible) {
+        (item.glow.material as THREE.MeshBasicMaterial).opacity = Math.min(
+          0.65,
+          remaining * 0.25,
+        );
+        item.glow.scale.setScalar(1 + (1 - remaining / 3) * 0.23);
+      }
     });
     routeVisuals.forEach((route) => {
       if (route.bridge.visible)
