@@ -11,6 +11,7 @@ import {
   PROFILES,
   REGIONS,
   TRAITS,
+  tortoiseNoun,
   TURNS,
   cardKind,
   cardDefinition,
@@ -637,8 +638,8 @@ export function generation(
   let mutations = 0;
   counts.forEach((n, p) => {
     if (!n) return;
-    const [size, insulation, diet] = PROFILES[p];
-    const optimum = [0.95, 0, -0.95][insulation];
+    const [size, climate, diet] = PROFILES[p];
+    const optimum = [0.95, 0, -0.95][climate];
     const suitability = Math.exp(-0.38 * (env.temperature - optimum) ** 2);
     const thermal = env.refuge
       ? (suitability + Math.max(0.85, suitability)) / 2
@@ -773,8 +774,9 @@ export function resolveTurn(state: GameState): GameState {
     next.regions[event.region].counts = next.regions[event.region].counts.map(
       (n) => binomial(n, protectedRegion ? 0.5 : 0.12, random),
     );
+    const losses = before - count(next.regions[event.region]);
     report.notes.push(
-      `Извержение: на Фернандине погибло ${before - count(next.regions[event.region])} существ.`,
+      `Извержение: на Фернандине погибло ${losses} ${tortoiseNoun(losses)}.`,
     );
   }
   for (let g = 0; g < GENERATIONS && total(next) > 0; g++) {

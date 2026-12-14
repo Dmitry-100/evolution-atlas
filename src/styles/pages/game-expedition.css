@@ -1207,10 +1207,14 @@
     font-size: 23px;
     pointer-events: none;
   }
-  .game-portrait-pause {
+  .game-portrait-controls {
     position: absolute;
     top: 4px;
     right: 4px;
+    display: flex;
+    gap: 4px;
+  }
+  .game-portrait-controls button {
     width: 27px;
     height: 27px;
     display: grid;
@@ -1387,6 +1391,119 @@
     .game-turn-summary.has-evolution .game-turn-context {
       font-size: 10px;
       line-height: 1.4;
+    }
+  }
+}
+
+@layer evolution-game {
+  .islands-region-heading {
+    position: relative;
+  }
+  .game-colony-icon {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 86px;
+    padding: 0;
+    border: none;
+    background: none;
+    border-radius: 5px;
+  }
+  .game-colony-icon:hover {
+    background: #fff3c710;
+  }
+  .game-specimen-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .game-specimen-heading h3 {
+    font-size: 21px;
+    margin: 0;
+  }
+  .game-shell-picker {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 12px 0 8px;
+  }
+  .game-shell-picker button {
+    display: grid;
+    gap: 4px;
+    justify-items: center;
+    padding: 8px 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--muted);
+    background: #09100b44;
+    font: 11px var(--font-body);
+  }
+  .game-shell-picker strong {
+    font: 19px var(--font-display);
+    color: var(--text);
+  }
+  .game-shell-picker button[aria-pressed="true"] {
+    border-color: #c2a25b9c;
+    color: var(--gold);
+    background: #b78a2817;
+  }
+  .game-creature-stage.is-specimen {
+    height: clamp(184px, 31svh, 265px);
+    border: 1px solid var(--line);
+    background: radial-gradient(
+      ellipse at 50% 72%,
+      #4f5840,
+      #28392d 56%,
+      #101e18
+    );
+  }
+  .is-specimen .game-creature-fallback {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+  .is-specimen .game-creature-portrait {
+    max-height: clamp(160px, 26svh, 230px);
+  }
+  .is-specimen .game-portrait-controls {
+    right: 8px;
+    top: 8px;
+  }
+  .is-specimen .game-portrait-controls button {
+    width: 32px;
+    height: 32px;
+  }
+  .game-portrait-controls button:hover {
+    background: #050d0b;
+  }
+  .game-specimen-note {
+    font: 12px/1.55 var(--font-body);
+    color: var(--muted);
+    padding: 12px 0 0;
+  }
+  .game-specimen-food {
+    color: var(--moss);
+  }
+  .game-specimen-food[data-shortage="true"] {
+    color: #efb787;
+  }
+  .game-specimen-note strong {
+    color: var(--gold);
+    font-weight: 500;
+  }
+  .game-specimen-note p {
+    margin: 4px 0 0;
+  }
+  @media (max-width: 440px) {
+    .game-shell-picker button {
+      font-size: clamp(9px, 2.6vw, 11px);
+    }
+    .game-specimen-heading h3 {
+      font-size: 17px;
+    }
+    .game-specimen-heading .game-text-button {
+      font-size: 10px;
     }
   }
 }

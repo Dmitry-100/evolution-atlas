@@ -380,3 +380,35 @@ test("portal navigation releases the game viewport and restores the expedition",
     .click();
   await expect(page.getByTestId("game-population")).toHaveText("80");
 });
+
+test("the field guide shows the three shell forms, rotates a specimen and compares generations without consuming a turn", async ({
+  page,
+}, info) => {
+  await enter(page, createGame(146));
+  if (info.project.name === "mobile")
+    await page.locator(".game-mobile-island").click();
+  else await page.getByRole("button", { name: "Рассмотреть черепаху" }).click();
+  const dialog = page.getByRole("dialog");
+  const stage = dialog.locator(".game-creature-stage");
+  await expect(stage).toHaveAttribute("data-renderer", "webgl");
+  for (const form of ["Купольный", "Переходный", "Седловидный"]) {
+    await dialog.getByRole("button", { name: new RegExp(form) }).click();
+    await expect(dialog.locator(".game-specimen-note")).toContainText(
+      form + " панцирь",
+    );
+  }
+  const before = await stage.locator("canvas").screenshot();
+  await dialog.getByRole("button", { name: "Повернуть вправо" }).click();
+  await expect
+    .poll(async () =>
+      (await stage.locator("canvas").screenshot()).equals(before),
+    )
+    .toBe(false);
+  await dialog.getByRole("button", { name: "Сравнить поколения" }).click();
+  await expect(dialog.locator(".game-creature-comparison")).toContainText(
+    "Начальная популяция",
+  );
+  await dialog.getByRole("button", { name: "Закрыть" }).click();
+  await expect(page.getByTestId("game-population")).toHaveText("80");
+  await expect(page.locator(".islands-status-bar")).toContainText("1 / 18");
+});

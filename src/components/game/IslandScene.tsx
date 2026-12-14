@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Bug, Mountain } from "lucide-react";
+import { Turtle, Mountain } from "lucide-react";
 import { IslandMap } from "./IslandMap";
-import { REGIONS } from "../../game/content";
+import { REGIONS, tortoiseNoun } from "../../game/content";
 import { count, previewState } from "../../game/engine";
 import type { GameState } from "../../game/types";
 import type { SceneController } from "./archipelagoScene";
@@ -117,7 +117,9 @@ export function IslandScene({
               }
               style={{ "--island-color": region.color } as CSSProperties}
               onClick={() => onSelect(index)}
-              aria-label={region.name + ": " + population + " существ"}
+              aria-label={
+                region.name + ": " + population + " " + tortoiseNoun(population)
+              }
               aria-pressed={index === selected}
               title={effectDescription}
               data-effects={localEffects
@@ -129,7 +131,7 @@ export function IslandScene({
               tabIndex={status === "ready" ? 0 : -1}
             >
               <span className="islands-map-marker">
-                {population ? <Bug size={14} /> : <Mountain size={14} />}
+                {population ? <Turtle size={14} /> : <Mountain size={14} />}
                 <b>{population || "—"}</b>
                 {changes[index] !== 0 && (
                   <span

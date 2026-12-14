@@ -3,6 +3,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EDGES } from "../../game/content";
 import { connected, count, previewState } from "../../game/engine";
 import type { GameState } from "../../game/types";
+import { heightAt, noise, terrain } from "./islandTerrain";
+import { sceneryKit, type Reef } from "./islandScenery";
+import { createOcean } from "./ocean";
 import { createPopulationScene } from "./populationScene";
 import { createWorldEffects } from "./worldEffects";
 import { ISLAND_CENTERS as CENTERS } from "./sceneState";
@@ -28,102 +31,6 @@ type SceneOptions = {
   onSelect: (region: number) => void;
   onFailure: () => void;
 };
-
-const SURFACES = [
-  "#647b3c",
-  "#a39e59",
-  "#778580",
-  "#b39b61",
-  "#3f7953",
-  "#55594c",
-];
-const FOLIAGE = [
-  "#385a2d",
-  "#6b7a35",
-  "#3c5b4b",
-  "#587d45",
-  "#276149",
-  "#596337",
-];
-const TAU = Math.PI * 2;
-function noise(x: number, z: number, seed: number) {
-  const value = Math.sin(x * 127.1 + z * 311.7 + seed * 17.4) * 43758.5453;
-  return value - Math.floor(value);
-}
-function radiusAt(angle: number, island: number) {
-  return (
-    2.45 +
-    0.25 * Math.sin(angle * 3 + island) +
-    0.17 * Math.cos(angle * 5 - island * 2)
-  );
-}
-function heightAt(x: number, z: number, island: number) {
-  const r = Math.hypot(x, z),
-    normalized = r / radiusAt(Math.atan2(z, x), island);
-  if (normalized > 1.001) return -0.25;
-  const center = Math.max(0, 1 - normalized);
-  let height = 0.14 + Math.pow(center, 0.7) * 0.7;
-  height +=
-    (Math.sin(x * 2.4 + island) * Math.cos(z * 2.1) + Math.sin(z * 3.5 + x)) *
-    0.085 *
-    Math.min(1, center * 4);
-  if (island === 2)
-    height +=
-      Math.max(0, 1 - Math.hypot(x + 0.2, z + 0.25) / 1.65) * 2.65 +
-      Math.max(0, 1 - Math.hypot(x - 0.9, z - 0.4)) * 0.8;
-  if (island === 5) {
-    const cone = Math.max(0, 1 - Math.hypot(x - 0.25, z + 0.3) / 1.65);
-    height += cone * 2.7;
-    if (cone > 0.8) height -= (cone - 0.8) * 4;
-  }
-  if (island === 0)
-    height += Math.max(0, 1 - Math.hypot(x + 0.5, z + 0.5) / 1.5) * 0.4;
-  return height;
-}
-
-function terrain(island: number) {
-  const positions: number[] = [],
-    colors: number[] = [];
-  const rings = 20,
-    sectors = 70,
-    baseColor = new THREE.Color(SURFACES[island]);
-  const sand = new THREE.Color(island === 5 ? "#797665" : "#c1b280");
-  const stone = new THREE.Color("#7a8279"),
-    snow = new THREE.Color("#787d65");
-  function point(ring: number, sector: number) {
-    const angle = (sector / sectors) * TAU,
-      fraction = ring / rings;
-    const r = radiusAt(angle, island) * fraction,
-      x = Math.cos(angle) * r,
-      z = Math.sin(angle) * r;
-    return [x, heightAt(x, z, island), z, fraction];
-  }
-  function vertex(p: number[]) {
-    positions.push(p[0], p[1], p[2]);
-    const c = baseColor.clone();
-    if (p[3] > 0.92) c.lerp(sand, Math.min(1, (p[3] - 0.92) * 13));
-    if (island === 2 && p[1] > 1.2)
-      c.lerp(stone, Math.min(1, (p[1] - 1.2) * 2));
-    if (island === 2 && p[1] > 2.1)
-      c.lerp(snow, Math.min(1, (p[1] - 2.1) * 2.2));
-    if (island === 5 && p[1] > 1) c.lerp(new THREE.Color("#45483f"), 0.7);
-    c.multiplyScalar(0.9 + noise(p[0], p[2], island) * 0.18);
-    colors.push(c.r, c.g, c.b);
-  }
-  for (let ring = 0; ring < rings; ring++)
-    for (let sector = 0; sector < sectors; sector++) {
-      const a = point(ring, sector),
-        b = point(ring + 1, sector),
-        c = point(ring + 1, sector + 1),
-        d = point(ring, sector + 1);
-      [a, c, b, a, d, c].forEach(vertex);
-    }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  return geo;
-}
 
 export function createArchipelago(options: SceneOptions): SceneController {
   const { host, labels } = options;
@@ -186,14 +93,16 @@ export function createArchipelago(options: SceneOptions): SceneController {
     const ratio = host.clientWidth / Math.max(1, host.clientHeight);
     const portrait = ratio < 1.2;
     const distance = portrait
-      ? Math.max(29, 27 / ratio)
-      : Math.max(21.5, 39 / ratio);
+      ? Math.max(29, 28 / ratio)
+      : Math.max(22.4, 39 / ratio);
     camera.position.set(
       portrait ? distance * 0.78 : 0,
       distance * 0.62,
       portrait ? 0 : distance * 0.78,
     );
-    controls.target.set(0, 0, 0);
+    // Leave room for the nearer beaches and their surf below the labels.
+    controls.target.set(portrait ? 0.7 : 0, 0, portrait ? 0 : 0.85);
+    camera.position.add(controls.target);
     controls.update();
     dirty = true;
   }
@@ -205,7 +114,15 @@ export function createArchipelago(options: SceneOptions): SceneController {
       CENTERS[selected][1],
     );
     const direction = camera.position.clone().sub(controls.target).normalize();
-    const to = target.clone().addScaledVector(direction, volcano ? 14 : 10.5);
+    const to = target
+      .clone()
+      .addScaledVector(
+        direction,
+        Math.max(
+          9.5 / camera.aspect,
+          volcano ? 10 : selected === 2 ? 9.6 : 8.6,
+        ),
+      );
     if (paused || reduced) {
       flight = null;
       controls.target.copy(target);
@@ -244,61 +161,17 @@ export function createArchipelago(options: SceneOptions): SceneController {
   rim.position.set(7, 8, -10);
   scene.add(rim);
 
-  const waterMaterial = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uCold: { value: 0 } },
-    vertexShader:
-      "varying vec3 vWorld; void main(){ vec4 world=modelMatrix*vec4(position,1.0); vWorld=world.xyz; gl_Position=projectionMatrix*viewMatrix*world; }",
-    fragmentShader:
-      "varying vec3 vWorld; uniform float uTime; uniform float uCold; void main(){ vec2 p=vWorld.xz; float wave=sin(p.x*2.6+uTime*.7+sin(p.y*1.8))*sin(p.y*3.2-uTime*.5); float glint=pow(max(0.0,wave),14.0); float broad=sin(p.x*.27+p.y*.31+uTime*.05)*.5+.5; vec3 color=mix(vec3(.038,.105,.111),vec3(.075,.205,.203),broad); color+=vec3(.10,.16,.115)*glint*.6; color=mix(color,vec3(.16,.25,.26),uCold*.32); float distanceFade=smoothstep(13.0,37.0,length(p)); color=mix(color,vec3(.067,.161,.161),distanceFade); gl_FragColor=vec4(color,1.0); }",
-  });
-  const water = new THREE.Mesh(
-    new THREE.PlaneGeometry(160, 160),
-    waterMaterial,
-  );
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = -0.065;
-  scene.add(water);
   const groundMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 1,
-    flatShading: true,
-  });
-  const shoreMaterial = new THREE.MeshBasicMaterial({
-    color: "#5eaba0",
-    transparent: true,
-    opacity: 0.12,
-    depthWrite: false,
   });
   const islands: THREE.Group[] = [],
     hits: THREE.Mesh[] = [],
     halos: THREE.Mesh[] = [];
-  const trunks = new THREE.CylinderGeometry(0.06, 0.1, 1, 5);
-  const crown = new THREE.IcosahedronGeometry(0.4, 1);
-  const conifer = new THREE.ConeGeometry(0.56, 1.65, 7);
-  const rock = new THREE.DodecahedronGeometry(0.4, 0);
-  const trunkMaterial = new THREE.MeshStandardMaterial({
-    color: "#534b2c",
-    roughness: 1,
-  });
-  const rockMaterial = new THREE.MeshStandardMaterial({
-    color: "#8e9583",
-    roughness: 1,
-    flatShading: true,
-  });
-  const dummy = new THREE.Object3D();
-  const vegetation: { mesh: THREE.InstancedMesh; matrices: THREE.Matrix4[] }[] =
-    [];
-  const decorativeResources: { dispose: () => void }[] = [
-    trunks,
-    crown,
-    conifer,
-    rock,
-    trunkMaterial,
-    rockMaterial,
-    groundMaterial,
-    shoreMaterial,
-  ];
-  for (let island = 0; island < 6; island++) {
+  const populate = sceneryKit();
+  const vegetation: THREE.InstancedMesh[][] = [];
+  const reefs: Reef[][] = [];
+  for (let island = 0; island < CENTERS.length; island++) {
     const group = new THREE.Group();
     group.position.set(CENTERS[island][0], 0, CENTERS[island][1]);
     islands.push(group);
@@ -309,24 +182,6 @@ export function createArchipelago(options: SceneOptions): SceneController {
     land.userData.island = island;
     group.add(land);
     hits.push(land);
-    const sides = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.3, 1.9, 0.7, 28),
-      new THREE.MeshStandardMaterial({
-        color: island === 5 ? "#454d47" : "#777858",
-        roughness: 1,
-        flatShading: true,
-      }),
-    );
-    sides.position.y = -0.35;
-    group.add(sides);
-    const coast = new THREE.Mesh(
-      new THREE.CircleGeometry(2.85, 60),
-      shoreMaterial,
-    );
-    coast.rotation.x = -Math.PI / 2;
-    coast.scale.set(1, 0.94, 1);
-    coast.position.y = -0.04;
-    group.add(coast);
     const halo = new THREE.Mesh(
       new THREE.RingGeometry(2.87, 2.91, 80),
       new THREE.MeshBasicMaterial({
@@ -342,122 +197,23 @@ export function createArchipelago(options: SceneOptions): SceneController {
     halo.visible = island === selected;
     group.add(halo);
     halos.push(halo);
-    const treesCount = [45, 10, 10, 14, 48, 7][island];
-    const leafMaterial = new THREE.MeshStandardMaterial({
-      color: "#ffffff",
-      roughness: 1,
-      flatShading: false,
-    });
-    const leaves = new THREE.InstancedMesh(
-      island === 2 ? conifer : crown,
-      leafMaterial,
-      treesCount * 3,
-    );
-    const stems = new THREE.InstancedMesh(trunks, trunkMaterial, treesCount);
-    leaves.castShadow = true;
-    leaves.receiveShadow = true;
-    stems.castShadow = true;
-    const baseMatrices: THREE.Matrix4[] = [];
-    for (let n = 0; n < treesCount; n++) {
-      const angle =
-          island === 2 || island === 5
-            ? noise(n, 1, island) * TAU
-            : Math.PI + noise(n, 1, island) * Math.PI,
-        r =
-          island === 2 || island === 5
-            ? 1.85 + noise(n, 2, island) * 0.3
-            : 0.6 + noise(n, 2, island) * 1.32;
-      const x = Math.cos(angle) * r,
-        z = Math.sin(angle) * r,
-        h = heightAt(x, z, island);
-      const scale = 0.5 + noise(n, 3, island) * 0.7;
-      dummy.position.set(x, h + scale * 0.45, z);
-      dummy.rotation.set(0, angle, 0);
-      dummy.scale.setScalar(scale);
-      dummy.updateMatrix();
-      stems.setMatrixAt(n, dummy.matrix);
-      for (let layer = 0; layer < 3; layer++) {
-        dummy.position.set(
-          x + (layer - 1) * 0.15 * scale,
-          h + scale * (0.8 + layer * 0.22),
-          z + (layer % 2) * 0.15 * scale,
-        );
-        dummy.scale.set(
-          scale * (1.05 - layer * 0.15),
-          scale * (island === 4 ? 0.6 : 0.8),
-          scale * (1.05 - layer * 0.1),
-        );
-        dummy.rotation.set(0.12, angle + layer, 0.06);
-        dummy.updateMatrix();
-        leaves.setMatrixAt(n * 3 + layer, dummy.matrix);
-        baseMatrices.push(dummy.matrix.clone());
-        leaves.setColorAt(
-          n * 3 + layer,
-          new THREE.Color(FOLIAGE[island]).multiplyScalar(
-            0.9 + noise(n, layer, island) * 0.6,
-          ),
-        );
-      }
-    }
-    group.add(leaves, stems);
-    vegetation.push({ mesh: leaves, matrices: baseMatrices });
-    const stones = new THREE.InstancedMesh(rock, rockMaterial, 22);
-    stones.castShadow = true;
-    stones.receiveShadow = true;
-    for (let n = 0; n < 22; n++) {
-      const a = noise(n, 4, island) * TAU,
-        r = 1.55 + noise(n, 5, island) * 0.77,
-        x = Math.cos(a) * r,
-        z = Math.sin(a) * r;
-      dummy.position.set(x, heightAt(x, z, island) + 0.06, z);
-      dummy.rotation.set(a, a * 0.2, a * 0.5);
-      dummy.scale.set(
-        0.4 + noise(n, 6, island),
-        0.25 + noise(n, 7, island) * 0.6,
-        0.4 + noise(n, 8, island),
-      );
-      dummy.updateMatrix();
-      stones.setMatrixAt(n, dummy.matrix);
-    }
-    group.add(stones);
+    const scenery = populate(group, island);
+    vegetation.push(scenery.leaves);
+    reefs.push(scenery.reefs);
   }
-
-  // Fine meadow blades and reeds add scale without individual draw calls.
-  const grassMaterial = new THREE.MeshStandardMaterial({
-    color: "#9d9f54",
-    side: THREE.DoubleSide,
-    roughness: 1,
-  });
-  const bladeGeometry = new THREE.ConeGeometry(0.032, 0.28, 3);
-  const grass = new THREE.InstancedMesh(bladeGeometry, grassMaterial, 360);
-  for (let n = 0; n < 360; n++) {
-    const i = Math.floor(n / 60),
-      a = noise(n, 10, i) * TAU,
-      r = 0.8 + noise(n, 11, i) * 1.25,
-      x = Math.cos(a) * r,
-      z = Math.sin(a) * r;
-    dummy.position.set(
-      CENTERS[i][0] + x,
-      heightAt(x, z, i) + 0.1,
-      CENTERS[i][1] + z,
-    );
-    dummy.rotation.set(0.2, a, 0.12);
-    dummy.scale.setScalar(0.5 + noise(n, 12, i));
-    dummy.updateMatrix();
-    grass.setMatrixAt(n, dummy.matrix);
-  }
-  scene.add(grass);
-  decorativeResources.push(grassMaterial, bladeGeometry);
+  const ocean = createOcean(reefs);
+  scene.add(ocean.water);
+  const waterMaterial = ocean.water.material;
   const lavaMaterial = new THREE.MeshBasicMaterial({
-    color: "#ef9950",
+    color: "#ff7329",
     transparent: true,
     opacity: 0.85,
   });
-  const lava = new THREE.Mesh(new THREE.CircleGeometry(0.34, 28), lavaMaterial);
+  const lava = new THREE.Mesh(new THREE.CircleGeometry(0.43, 48), lavaMaterial);
   lava.rotation.x = -Math.PI / 2;
   lava.position.set(
     CENTERS[5][0] + 0.25,
-    heightAt(0.25, -0.3, 5) + 0.015,
+    heightAt(0.25, -0.3, 5) + 0.155,
     CENTERS[5][1] - 0.3,
   );
   scene.add(lava);
@@ -518,7 +274,7 @@ export function createArchipelago(options: SceneOptions): SceneController {
     scene,
     islands,
     hits,
-    vegetation.map((entry) => entry.mesh),
+    vegetation,
     heightAt,
     mistTexture,
   );
@@ -674,9 +430,9 @@ export function createArchipelago(options: SceneOptions): SceneController {
     pathLines.forEach((line, i) => {
       const open = connected(preview, EDGES[i].a, EDGES[i].b);
       (line.material as THREE.LineDashedMaterial).color.set(
-        open ? "#c4d2a1" : "#577d7b",
+        open ? "#f4e9af" : "#87b1ae",
       );
-      (line.material as THREE.LineDashedMaterial).opacity = open ? 0.4 : 0.11;
+      (line.material as THREE.LineDashedMaterial).opacity = open ? 0.64 : 0.17;
       // Ambient dots indicate open connections, not measured migrations.
       migrants[i].visible =
         open &&
@@ -768,6 +524,7 @@ export function createArchipelago(options: SceneOptions): SceneController {
       const geometries = new Set<THREE.BufferGeometry>(),
         materials = new Set<THREE.Material>();
       scene.traverse((object) => {
+        if (object instanceof THREE.InstancedMesh) object.dispose();
         if (
           object instanceof THREE.Mesh ||
           object instanceof THREE.Points ||
@@ -783,7 +540,7 @@ export function createArchipelago(options: SceneOptions): SceneController {
       });
       geometries.forEach((geometry) => geometry.dispose());
       materials.forEach((material) => material.dispose());
-      decorativeResources.forEach((resource) => resource.dispose());
+      ocean.dispose();
       pathMaterials.forEach((material) => material.dispose());
       worldEffects.dispose();
       cloudMaterial.dispose();

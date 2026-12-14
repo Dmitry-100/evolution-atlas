@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { tortoiseBatch, tortoiseParts } from "./tortoiseModel";
 import { CARDS, EDGES, cardKind } from "../../game/content";
 import { connected, previewState } from "../../game/engine";
 import type { CardKind, GameState } from "../../game/types";
@@ -22,7 +23,7 @@ export function createWorldEffects(
   scene: THREE.Scene,
   islands: THREE.Group[],
   lands: THREE.Mesh[],
-  leaves: THREE.InstancedMesh[],
+  leaves: THREE.InstancedMesh[][],
   heightAt: HeightAt,
   mist: THREE.DataTexture,
 ) {
@@ -48,11 +49,15 @@ export function createWorldEffects(
   });
   const features: Partial<Record<CardKind, Feature>>[] = [];
   const sourceMaterials = new Set<THREE.Material>([stone, green, wood, gold]);
-  const originalLeafColors = leaves.map((mesh) =>
-    Float32Array.from(mesh.instanceColor!.array),
-  );
-  const targetLeafColors = originalLeafColors.map((colors) =>
-    Float32Array.from(colors),
+  const foliage = leaves.map((batches) =>
+    batches.map((mesh) => {
+      const colors = mesh.instanceColor!;
+      return {
+        colors,
+        base: Float32Array.from(colors.array),
+        target: Float32Array.from(colors.array),
+      };
+    }),
   );
   const leafColor = new THREE.Color();
   let tintRemaining = 0;
@@ -87,7 +92,7 @@ export function createWorldEffects(
     x: number,
     z: number,
     island: number,
-    seeds: boolean,
+    cacti: boolean,
   ) {
     const floor = heightAt(x, z, island);
     for (let plant = 0; plant < 8; plant++) {
@@ -96,6 +101,35 @@ export function createWorldEffects(
       const px = x + Math.cos(a) * r,
         pz = z + Math.sin(a) * r;
       const h = heightAt(px, pz, island);
+      if (cacti && plant % 2 === 0) {
+        mesh(parent, leafGeometry, green, px, h + 0.22, pz, 0.16, 0.29, 0.069);
+        for (const side of [-1, 1]) {
+          const y = h + (side > 0 ? 0.59 : 0.49);
+          mesh(
+            parent,
+            leafGeometry,
+            green,
+            px + side * 0.14,
+            y,
+            pz,
+            0.129,
+            0.21,
+            0.065,
+          ).rotation.z = -side * 0.59;
+          mesh(
+            parent,
+            leafGeometry,
+            gold,
+            px + side * 0.23,
+            y + 0.17,
+            pz,
+            0.05,
+            0.065,
+            0.05,
+          );
+        }
+        continue;
+      }
       for (let petal = 0; petal < 5; petal++) {
         const angle = (petal * TAU) / 5;
         const frond = mesh(
@@ -111,21 +145,24 @@ export function createWorldEffects(
         );
         frond.rotation.set(Math.sin(angle) * 0.65, 0, Math.cos(angle) * 0.65);
       }
-      if (seeds) {
-        mesh(
-          parent,
-          new THREE.CylinderGeometry(0.02, 0.03, 0.65, 5),
-          green,
-          px,
-          h + 0.3,
-          pz,
-        );
-        mesh(parent, leafGeometry, gold, px, h + 0.68, pz, 0.08, 0.16, 0.08);
-      }
     }
     return floor;
   }
 
+  // One shared, static tortoise for the symbolic migration markers.
+  const marker = new THREE.Group();
+  const travelerParts = tortoiseParts(false);
+  const markerBatch = tortoiseBatch(travelerParts, marker, 1);
+  markerBatch.begin();
+  markerBatch.place([1, 0, 1, 1], 0, 0.055, 0, 0, 0.21);
+  markerBatch.end();
+  // Meshes with unused shell shapes have no instances. Release them here.
+  for (const child of [...marker.children]) {
+    if (child instanceof THREE.InstancedMesh && !child.count) {
+      child.geometry.dispose();
+      marker.remove(child);
+    }
+  }
   const weather = islands.map((island, i) => {
     const localFeatures: Partial<Record<CardKind, Feature>> = {};
     for (const kind of [
@@ -478,6 +515,11 @@ export function createWorldEffects(
           0.12,
         );
     }
+    const castaway = marker.clone();
+    castaway.position.set(-0.02, 0.035, 0);
+    castaway.rotation.y = Math.PI;
+    castaway.scale.setScalar(1.5);
+    arrivalRaft.add(castaway);
     arrivalRaft.position.set(2.9, 0.08, 0.4);
     arrivalRaft.visible = false;
     island.add(arrivalRaft);
@@ -629,20 +671,7 @@ export function createWorldEffects(
     const travelers: THREE.Group[] = [];
     for (let n = 0; n < 6; n++) {
       const traveler = new THREE.Group();
-      mesh(traveler, leafGeometry, gold, 0, 0.15, 0, 0.17, 0.1, 0.1);
-      mesh(traveler, leafGeometry, gold, 0.17, 0.19, 0, 0.08);
-      for (let leg = 0; leg < 4; leg++)
-        mesh(
-          traveler,
-          leafGeometry,
-          gold,
-          leg < 2 ? 0.1 : -0.1,
-          0.06,
-          leg % 2 ? 0.07 : -0.07,
-          0.025,
-          0.07,
-          0.025,
-        );
+      traveler.add(marker.clone());
       for (let log = 0; log < 3; log++) {
         const woodLog = mesh(
           traveler,
@@ -781,8 +810,12 @@ export function createWorldEffects(
           ? 0.08
           : 0.055;
       for (const [kind, feature] of Object.entries(features[i])) {
-        const active = effects.find(
-          (effect) => effect.kind === kind && effect.region === i,
+        const active = effects.findLast(
+          (effect) =>
+            effect.region === i &&
+            (effect.kind === kind ||
+              (kind === "seedbank" && effect.kind === "seeds") ||
+              (kind === "food" && effect.kind === "shoots")),
         );
         if (active && !feature.target) item.pulse = time + 2.4;
         feature.target = active ? 1 : 0;
@@ -796,15 +829,15 @@ export function createWorldEffects(
         });
         if (immediate) feature.amount = feature.target;
       }
-      const colors = targetLeafColors[i],
-        base = originalLeafColors[i];
-      for (let n = 0; n < colors.length; n += 3) {
-        leafColor.setRGB(base[n], base[n + 1], base[n + 2]);
-        if (conditions.dry) leafColor.lerp(palettes.dry, 0.83);
-        if (conditions.ash) leafColor.lerp(palettes.ash, 0.88);
-        if (conditions.snow)
-          leafColor.lerp(palettes.snow, state.version >= 2 ? 0.4 : 0.9);
-        leafColor.toArray(colors, n);
+      for (const { base, target } of foliage[i]) {
+        for (let n = 0; n < base.length; n += 3) {
+          leafColor.setRGB(base[n], base[n + 1], base[n + 2]);
+          if (conditions.dry) leafColor.lerp(palettes.dry, 0.83);
+          if (conditions.ash) leafColor.lerp(palettes.ash, 0.88);
+          if (conditions.snow)
+            leafColor.lerp(palettes.snow, state.version >= 2 ? 0.4 : 0.9);
+          leafColor.toArray(target, n);
+        }
       }
       if (
         previous &&
@@ -872,19 +905,16 @@ export function createWorldEffects(
 
   function animate(time: number, delta: number, immediate: boolean) {
     if (tintRemaining > 0 || immediate) {
-      leaves.forEach((leaf, i) => {
-        const colors = leaf.instanceColor!.array;
-        for (let n = 0; n < colors.length; n++)
-          colors[n] = immediate
-            ? targetLeafColors[i][n]
-            : THREE.MathUtils.damp(
-                colors[n],
-                targetLeafColors[i][n],
-                3.5,
-                delta,
-              );
-        leaf.instanceColor!.needsUpdate = true;
-      });
+      for (const batches of foliage) {
+        for (const { colors, target } of batches) {
+          const values = colors.array;
+          for (let n = 0; n < values.length; n++)
+            values[n] = immediate
+              ? target[n]
+              : THREE.MathUtils.damp(values[n], target[n], 3.5, delta);
+          colors.needsUpdate = true;
+        }
+      }
       tintRemaining = immediate ? 0 : tintRemaining - delta;
     }
     features.forEach((local) =>
@@ -1007,6 +1037,7 @@ export function createWorldEffects(
   }
   // These source materials are cloned for per-island previews.
   function dispose() {
+    markerBatch.dispose();
     sourceMaterials.forEach((material) => material.dispose());
   }
   return { update, animate, dispose };

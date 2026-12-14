@@ -835,6 +835,18 @@
   .game-text-button:hover {
     color: var(--amber);
   }
+  .game-intro-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 54% 44%;
+  }
+  .is-intro .island-scene {
+    visibility: hidden;
+    pointer-events: none;
+  }
   .game-intro-overlay {
     position: absolute;
     top: 50%;
@@ -849,10 +861,9 @@
     inset: 0;
     background: linear-gradient(
       90deg,
-      #0b1716ed 4%,
-      #0b1716c9 26%,
-      #0b171640 52%,
-      transparent 80%
+      #061210c9 2%,
+      #07141194 28%,
+      transparent 51%
     );
     pointer-events: none;
     z-index: 2;
@@ -865,18 +876,18 @@
     color: var(--moss);
   }
   .game-intro-overlay h2 {
-    font: 400 clamp(36px, 4.1vw, 64px)/1.06 var(--font-display);
+    font: 400 clamp(38px, 5.3vw, 84px)/1.02 var(--font-display);
     letter-spacing: -0.045em;
     margin: 20px 0;
   }
   .game-intro-overlay h2 em {
-    color: #cfb780;
+    color: #ecc587;
     font-weight: 400;
   }
   .game-intro-overlay > p {
-    font: 13px/1.8 var(--font-body);
-    color: #aab6a7;
-    max-width: 310px;
+    font: 14px/1.7 var(--font-body);
+    color: #d1d8ca;
+    max-width: 345px;
   }
   .game-intro-actions {
     display: flex;
@@ -1642,6 +1653,14 @@
       font-size: 44px;
     }
   }
+  @media (min-width: 601px) and (max-aspect-ratio: 6/5) {
+    .game-intro-art {
+      object-position: 36% center;
+    }
+    .game-intro-overlay {
+      max-width: 43%;
+    }
+  }
   @media (max-width: 600px) {
     .is-game-shell > .topbar {
       min-height: 64px;
@@ -1877,12 +1896,19 @@
       min-height: 35px;
       padding: 8px 12px;
     }
+    .game-intro-art {
+      height: 66%;
+      object-position: 77% 50%;
+    }
+    .game-world.is-intro {
+      background: #0b1716;
+    }
     .game-intro-overlay {
       left: 7%;
       right: 7%;
       max-width: none;
       top: auto;
-      bottom: 14%;
+      bottom: 9%;
       transform: none;
     }
     .game-intro-overlay > .game-eyebrow {
@@ -1917,10 +1943,9 @@
     .game-world.is-intro::after {
       background: linear-gradient(
         180deg,
-        #0b171610 10%,
-        #0b17167a 35%,
-        #0b1716f2 73%,
-        #0b1716f9
+        transparent 25%,
+        #0b171686 45%,
+        #0b1716 66%
       );
     }
     .game-intro-caption {

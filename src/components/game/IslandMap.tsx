@@ -1,7 +1,7 @@
-import { Bug, Mountain, Navigation } from "lucide-react";
+import { Turtle, Mountain, Navigation } from "lucide-react";
 import type { CSSProperties } from "react";
 import { OptimizedImage } from "../ui/optimized-image";
-import { EDGES, REGIONS } from "../../game/content";
+import { EDGES, REGIONS, tortoiseNoun } from "../../game/content";
 import { connected, count } from "../../game/engine";
 import type { GameState } from "../../game/types";
 
@@ -64,11 +64,11 @@ export function IslandMap({
             }
             onClick={() => onSelect(i)}
             aria-pressed={selected === i}
-            aria-label={`${region.name}: ${population} существ`}
+            aria-label={`${region.name}: ${population} ${tortoiseNoun(population)}`}
           >
             <span className="islands-map-marker">
               {population ? (
-                <Bug size={17} aria-hidden="true" />
+                <Turtle size={17} aria-hidden="true" />
               ) : (
                 <Mountain size={16} aria-hidden="true" />
               )}
@@ -98,7 +98,7 @@ export function IslandMap({
         </span>
         <span>
           <i className="is-closed" />
-          Нужен мост
+          Закрытый путь
         </span>
       </div>
     </div>

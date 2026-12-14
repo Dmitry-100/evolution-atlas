@@ -78,10 +78,10 @@ export function DiscoveryCards({ state }: { state: GameState }) {
       {notes.map((note) => (
         <article key={note.id}>
           <OptimizedImage
-            src={`/assets/images/game/discoveries/${note.art}-v5.jpg`}
+            src={`/assets/images/game/discoveries/${note.art}-v6.jpg`}
             alt={note.alt}
-            width={900}
-            height={600}
+            width={410}
+            height={410}
           />
           <div className="game-discovery-copy">
             <span className="game-eyebrow">Открытие · ход {note.turn}</span>
@@ -294,7 +294,7 @@ export function AttemptComparison({
         ))}
       </svg>
       <p>
-        Сейчас: {points.at(-1)} существ · предыдущая попытка:{" "}
+        Черепах сейчас: {points.at(-1)} · предыдущая попытка:{" "}
         {previous.population} к ходу {previous.turns}.
       </p>
       <details>
@@ -342,7 +342,11 @@ export function FieldJournal({
   const mission = missionStatus(state),
     link = expeditionLink(
       state,
-      typeof window === "undefined" ? "https://atlas.aidms.ru" : window.location.origin,
+      typeof window === "undefined" ||
+        window.location.protocol === "file:" ||
+        window.location.origin === "null"
+        ? "https://atlas.aidms.ru"
+        : window.location.origin,
     );
   return (
     <GameDialog
@@ -426,6 +430,7 @@ export function FieldJournal({
             ))}
           </div>
           <p className="game-muted">{MODEL_NOTE}</p>
+          <FieldNote kind="shells" />
           <FieldNote kind="raft" />
           <FieldNote kind="garua" />
           <FieldNote kind="elnino" />

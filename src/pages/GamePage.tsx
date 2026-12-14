@@ -4,7 +4,9 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  Bug,
+  Turtle,
+  Bird,
+  Flower2,
   Binoculars,
   Check,
   ChevronRight,
@@ -44,6 +46,7 @@ import {
   GENERATIONS,
   REGIONS,
   DEFAULT_SETTINGS,
+  tortoiseNoun,
   TURNS,
   cardKind,
 } from "../game/content";
@@ -85,6 +88,7 @@ import {
   TraitExplanation,
   FoodBudget,
   AnimalComparison,
+  ColonyIcon,
 } from "../components/game/TraitExplorer";
 import { ExpeditionSetup } from "../components/game/ExpeditionSetup";
 import {
@@ -115,7 +119,7 @@ const EVENT_ICONS = {
   rain: CloudRain,
   snow: Snowflake,
   leaf: Leaf,
-  paw: Bug,
+  paw: Bird,
   wave: Waves,
   volcano: Mountain,
 };
@@ -136,7 +140,9 @@ export function GamePage() {
   const [started, setStarted] = useState(false);
   const [setup, setSetup] = useState(false);
   const [shared] = useState(() =>
-    sharedExpedition(typeof window === "undefined" ? "" : window.location.search),
+    sharedExpedition(
+      typeof window === "undefined" ? "" : window.location.search,
+    ),
   );
   const [tutorial, setTutorial] = useState<number | null>(null);
   const [selected, setSelected] = useState(0);
@@ -300,11 +306,11 @@ export function GamePage() {
         Побеги<strong>{Math.round(env.foodA)}</strong>
       </span>
       <span>
-        <Sun size={14} />
-        Семена<strong>{Math.round(env.foodB)}</strong>
+        <Flower2 size={14} />
+        Опунции<strong>{Math.round(env.foodB)}</strong>
       </span>
       <span>
-        <Bug size={14} />
+        <Turtle size={14} />
         Вместимость<strong>{Math.round(env.capacity)}</strong>
       </span>
       <span>
@@ -330,7 +336,7 @@ export function GamePage() {
       <header className="game-heading">
         <div className="game-heading-title">
           <span className="game-emblem">
-            <Dna size={22} />
+            <Turtle size={25} />
           </span>
           <div>
             <span className="game-eyebrow">Галапагосы · Живая лаборатория</span>
@@ -347,7 +353,7 @@ export function GamePage() {
               </strong>
             </div>
             <div>
-              <span>Существа</span>
+              <span>Черепахи</span>
               <strong data-testid="game-population">{population}</strong>
             </div>
             <div>
@@ -404,6 +410,7 @@ export function GamePage() {
             selected={selected}
             onSelect={selectRegion}
             paused={
+              !started ||
               paused ||
               finaleOpen ||
               setup ||
@@ -414,6 +421,16 @@ export function GamePage() {
             resetView={resetView}
             focusView={focusView}
           />
+          {!started && (
+            <OptimizedImage
+              className="game-intro-art"
+              src="/assets/images/game/galapagos.jpg"
+              alt="Гигантская черепаха на вулканическом берегу Галапагосов. Вдали видны острова и парусник."
+              width={1672}
+              height={941}
+              fetchPriority="high"
+            />
+          )}
           <div className="game-world-vignette" />
           {started &&
             !setup &&
@@ -440,7 +457,7 @@ export function GamePage() {
                 <p>
                   {
                     [
-                      "Начните с Санта-Крус: там живут первые 80 существ. Пища и климат — условия острова, полосы — признаки животных.",
+                      "Первые 80 черепах живут на Санта-Крус. Откройте исследование популяции, чтобы рассмотреть их панцири и узнать, кому какая пища нужна.",
                       "На ход есть 2 очка. Расселите часть колонии или поддержите пищу. В окне карты видны цена и последствия.",
                       "Кнопка «Следующие поколения» применит план и рассчитает 20 поколений. До этого можно отменить выбор.",
                       "В отчёте видны численность и переходы. Откройте разбор: он связывает ваши действия, условия и изменения популяции.",
@@ -458,53 +475,53 @@ export function GamePage() {
                 </button>
               </aside>
             )}
-          <div className="game-world-topline">
-            <span className="game-world-caption">
-              <span />
-              Архипелаг • {chapter(state.turn)}
-            </span>
-            <div className="game-scene-controls">
-              {started && (
+          {started && (
+            <div className="game-world-topline">
+              <span className="game-world-caption">
+                <span />
+                Архипелаг • {chapter(state.turn)}
+              </span>
+              <div className="game-scene-controls">
                 <button
                   className="game-icon-button"
                   aria-label="Рассмотреть выбранный остров"
-                  title="Рассмотреть животных и изменения на острове"
+                  title="Рассмотреть черепах и изменения на острове"
                   onClick={() => setFocusView((value) => value + 1)}
                 >
                   <Binoculars size={16} />
                 </button>
-              )}
-              {!reducedMotion && (
+                {!reducedMotion && (
+                  <button
+                    className="game-icon-button"
+                    aria-label={
+                      paused ? "Включить анимацию" : "Остановить анимацию"
+                    }
+                    aria-pressed={paused}
+                    onClick={() => setPaused(!paused)}
+                    title={paused ? "Включить движение" : "Пауза анимации"}
+                  >
+                    {paused ? <Play size={15} /> : <Pause size={15} />}
+                  </button>
+                )}
                 <button
                   className="game-icon-button"
-                  aria-label={
-                    paused ? "Включить анимацию" : "Остановить анимацию"
-                  }
-                  aria-pressed={paused}
-                  onClick={() => setPaused(!paused)}
-                  title={paused ? "Включить движение" : "Пауза анимации"}
+                  aria-label="Вернуть ракурс"
+                  onClick={() => setResetView((value) => value + 1)}
+                  title="Вернуть ракурс"
                 >
-                  {paused ? <Play size={15} /> : <Pause size={15} />}
+                  <Compass size={16} />
                 </button>
-              )}
-              <button
-                className="game-icon-button"
-                aria-label="Вернуть ракурс"
-                onClick={() => setResetView((value) => value + 1)}
-                title="Вернуть ракурс"
-              >
-                <Compass size={16} />
-              </button>
-              <button
-                className="game-icon-button game-expand"
-                aria-label={wide ? "Обычный экран" : "Развернуть игру"}
-                onClick={() => setWide(!wide)}
-                title="Развернуть игру"
-              >
-                <Expand size={15} />
-              </button>
+                <button
+                  className="game-icon-button game-expand"
+                  aria-label={wide ? "Обычный экран" : "Развернуть игру"}
+                  onClick={() => setWide(!wide)}
+                  title="Развернуть игру"
+                >
+                  <Expand size={15} />
+                </button>
+              </div>
             </div>
-          </div>
+          )}
           {started ? (
             <>
               <button
@@ -542,7 +559,7 @@ export function GamePage() {
                   className="game-mobile-island"
                   onClick={() => setPanel("island")}
                 >
-                  <Bug size={14} />
+                  <Turtle size={14} />
                   {REGIONS[selected].name}
                   <ChevronRight size={14} />
                 </button>
@@ -551,16 +568,17 @@ export function GamePage() {
           ) : (
             <div className="game-intro-overlay">
               <span className="game-eyebrow">
-                Одна популяция. Шесть возможных судеб.
+                Шесть островов · одна популяция
               </span>
               <h2>
-                Дайте жизни
+                Черепахи
                 <br />
-                <em>шанс продолжиться.</em>
+                <em>Галапагосов</em>
               </h2>
               <p>
-                Исследуйте условные Галапагосы: расселяйте животных и сохраните
-                свою ветвь жизни за 18 ходов.
+                На Санта-Крус живут 80 гигантских черепах. Расселите их по
+                островам и помогите потомкам пережить засуху, похолодание и
+                извержение.
               </p>
               <div className="game-intro-actions">
                 <button
@@ -603,7 +621,7 @@ export function GamePage() {
           )}
           {!started && (
             <span className="game-intro-caption">
-              Реальные острова. Условная модель эволюции.
+              Учебная модель эволюции · Художественная иллюстрация
             </span>
           )}
         </div>
@@ -621,12 +639,16 @@ export function GamePage() {
               options={islandOptions}
             />
             <div className="islands-region-heading">
+              <ColonyIcon
+                counts={state.regions[selected].counts}
+                onOpen={() => setPanel("island")}
+              />
               <span title={REGIONS[selected].biome}>
                 {REGIONS[selected].subtitle}
               </span>
               <h2>
                 {localPopulation}
-                <small> существ</small>
+                <small> {tortoiseNoun(localPopulation)}</small>
               </h2>
             </div>
             <div className="game-island-summary">
@@ -648,7 +670,7 @@ export function GamePage() {
                 </small>
               </span>
               <span>
-                <Bug size={15} />
+                <Turtle size={15} />
                 <strong>{Math.round(env.capacity)}</strong>
                 <small>Места</small>
               </span>
@@ -805,7 +827,7 @@ export function GamePage() {
                   ) : state.phase === "extinct" ? (
                     <Leaf size={36} />
                   ) : (
-                    <Bug size={32} />
+                    <Turtle size={32} />
                   )}
                 </div>
                 <div className="game-report-summary">
@@ -840,7 +862,7 @@ export function GamePage() {
                   </button>
                 </div>
                 <div className="game-report-change">
-                  <span>Существа</span>
+                  <span>Черепахи</span>
                   <strong>
                     {report.before}
                     <ArrowRight size={17} />
@@ -987,14 +1009,16 @@ export function GamePage() {
                       label:
                         "10% · " +
                         Math.floor(localPopulation * 0.1) +
-                        " существ",
+                        " " +
+                        tortoiseNoun(Math.floor(localPopulation * 0.1)),
                     },
                     {
                       value: "0.25",
                       label:
                         "25% · " +
                         Math.floor(localPopulation * 0.25) +
-                        " существ",
+                        " " +
+                        tortoiseNoun(Math.floor(localPopulation * 0.25)),
                     },
                   ]}
                 />
@@ -1023,13 +1047,18 @@ export function GamePage() {
         description={`${REGIONS[selected].subtitle} · ${REGIONS[selected].biome}`}
       >
         <div className="game-observation">
-          <span className="game-large-number">{localPopulation}</span> существ
-          на острове
+          <span className="game-large-number">{localPopulation}</span>{" "}
+          {tortoiseNoun(localPopulation)} на острове
         </div>
+        <AnimalComparison
+          key={selected}
+          state={preview}
+          island={selected}
+          paused={paused}
+        />
         {environmentStats}
         <FoodBudget state={preview} island={selected} />
         {traitBars}
-        <AnimalComparison state={state} island={selected} paused={paused} />
         <div className="game-note">
           <h3>Соседние берега</h3>
           {neighbors(selected).map((index) => (
@@ -1180,7 +1209,7 @@ export function GamePage() {
                 {record.outcome === "won"
                   ? "Линия сохранилась"
                   : "Линия оборвалась на " + record.turns + "-м ходу"}{" "}
-                · {record.population} существ
+                · {record.population} {tortoiseNoun(record.population)}
               </p>
             ))}
           </div>
@@ -1195,7 +1224,7 @@ export function GamePage() {
         <div className="game-start-goal">
           <Compass size={28} />
           <div>
-            <h3>80 существ. 18 ходов. Сохраните живую колонию.</h3>
+            <h3>80 черепах. 18 ходов. Сохраните живую колонию.</h3>
             <p>
               Впереди засуха, похолодание и извержение. Дополнительная цель:{" "}
               {missionStatus(state).title.toLowerCase()}.
@@ -1208,8 +1237,9 @@ export function GamePage() {
             <div>
               <h3>Оцените условия</h3>
               <p>
-                Выберите остров. Сравните пищу и климат с признаками жителей.
-                Общая подсказка рядом с полосами объясняет все четыре признака.
+                Выберите остров. Сравните пищу и климат с признаками жителей. В
+                исследовании популяции можно повернуть черепаху, изучить формы
+                панциря и сравнить поколения.
               </p>
             </div>
           </li>
@@ -1246,6 +1276,7 @@ export function GamePage() {
         <details>
           <summary>Почему Галапагосы?</summary>
           <p>{GALAPAGOS_INTRO}</p>
+          <FieldNote kind="shells" />
           <p>{MODEL_NOTE}</p>
         </details>
         <details>

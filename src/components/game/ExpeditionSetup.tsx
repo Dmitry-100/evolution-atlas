@@ -60,15 +60,15 @@ export function ExpeditionSetup({
         <div className="game-start-goal">
           <Compass size={24} />
           <div>
-            <h3>Помогите жизни продолжиться</h3>
+            <h3>Сохраните галапагосских черепах</h3>
             <p>
-              Расселяйте животных, меняйте условия и переживите три кризиса.
+              Расселяйте колонии, следите за пищей и переживите три кризиса.
             </p>
           </div>
         </div>
         <div className="game-expedition-numbers">
           <span>
-            <strong>80</strong>существ
+            <strong>80</strong>черепах
           </span>
           <span>
             <strong>6</strong>островов
@@ -182,8 +182,8 @@ export function ExpeditionSetup({
           Отправиться к островам <ArrowRight size={17} />
         </button>
         <p className="game-expedition-model" title={MODEL_NOTE}>
-          Реальные острова, вымышленные животные. Условия и кризисы — игровая
-          модель.
+          Черепахи и острова имеют реальные прототипы. Наследование и климат в
+          игре упрощены.
         </p>
       </div>
     </GameDialog>

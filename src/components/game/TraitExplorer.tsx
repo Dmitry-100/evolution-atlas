@@ -1,4 +1,7 @@
-import { CreatureComparison } from "./CreatureComparison";
+import { useState } from "react";
+import { dominantForm, shellGroups } from "../../game/observations";
+import { TortoisePortrait } from "./TortoisePortrait";
+import { CreatureComparison, TortoiseStage } from "./CreatureComparison";
 import { CircleHelp } from "lucide-react";
 import { TRAITS } from "../../game/content";
 import { count, traitCounts } from "../../game/engine";
@@ -21,7 +24,7 @@ export function TraitBars({
       <div className="game-empty-population">
         <strong>Остров пока не заселён</strong>
         <p>
-          Наследуемые признаки появятся после прибытия животных. Проверьте
+          Наследуемые признаки появятся после прибытия черепах. Проверьте
           морской путь или используйте плот.
         </p>
       </div>
@@ -29,7 +32,7 @@ export function TraitBars({
   return (
     <div className="game-traits">
       <button className="game-traits-help" onClick={onExplain}>
-        Признаки жителей <CircleHelp size={14} />
+        Признаки черепах <CircleHelp size={14} />
         <span>Что это?</span>
       </button>
       {TRAITS.map((trait, index) => (
@@ -58,25 +61,15 @@ export function TraitExplanation() {
     <div className="game-traits-simple">
       <p>Эти особенности передаются от родителей потомкам.</p>
       <dl>
-        <div>
-          <dt>Размер</dt>
-          <dd>Крупным нужно больше еды, зато их реже ловят хищники.</dd>
-        </div>
-        <div>
-          <dt>Шерсть</dt>
-          <dd>Густая помогает в холоде, редкая — в жару.</dd>
-        </div>
-        <div>
-          <dt>Питание</dt>
-          <dd>Одни едят побеги, другие — семена, третьи — и то и другое.</dd>
-        </div>
-        <div>
-          <dt>Расселение</dt>
-          <dd>Подвижные чаще добираются до соседних островов.</dd>
-        </div>
+        {TRAITS.map((trait) => (
+          <div key={trait.name}>
+            <dt>{trait.name}</dt>
+            <dd>{trait.hint}</dd>
+          </div>
+        ))}
       </dl>
       <p className="game-muted">
-        Ширина цвета на полосе — доля животных с этим вариантом.
+        Чем шире участок полосы, тем больше в колонии черепах с этим вариантом.
       </p>
     </div>
   );
@@ -99,7 +92,7 @@ export function FoodBudget({
       {foodBudget(state, island).map((f, i) => (
         <p key={i}>
           <strong>
-            {i ? "Семена" : "Побеги"}: {f.shortage ? "дефицит" : "хватает"}
+            {i ? "Опунции" : "Побеги"}: {f.shortage ? "дефицит" : "хватает"}
           </strong>
           <span>
             Доступно {Math.round(f.available)} · нужно около {Math.ceil(f.need)}
@@ -109,6 +102,28 @@ export function FoodBudget({
     </details>
   );
 }
+export function ColonyIcon({
+  counts,
+  onOpen,
+}: {
+  counts: number[];
+  onOpen: () => void;
+}) {
+  const groups = shellGroups(counts);
+  const profile = groups[dominantForm(groups)].representative;
+  if (!profile) return null;
+  return (
+    <button
+      className="game-colony-icon"
+      aria-label="Рассмотреть черепаху"
+      title="Рассмотреть черепаху"
+      onClick={onOpen}
+    >
+      <TortoisePortrait profile={profile} />
+    </button>
+  );
+}
+
 export function AnimalComparison({
   state,
   island,
@@ -119,50 +134,96 @@ export function AnimalComparison({
   paused?: boolean;
 }) {
   const { first, now, changes } = traitComparison(state, island);
-  if (!first)
-    return (
-      <p className="game-muted">
-        Сравнение появится после первого отчёта о живой колонии на этом острове.
-      </p>
-    );
-  const alive = count(state.regions[island]) > 0;
+  const groups = shellGroups(state.regions[island].counts);
+  const [form, setForm] = useState(() => dominantForm(groups));
+  const [comparing, setComparing] = useState(false);
+  const { representative, note, total, name } = groups[form];
+  const population = count(state.regions[island]);
+  const budget = foodBudget(state, island);
+  const shortage = budget.flatMap((item, food) =>
+    item.shortage && (form === 1 || form === food * 2)
+      ? [food ? "опунций" : "побегов"]
+      : [],
+  );
+  if (!representative) return first ? <p>Колония исчезла.</p> : null;
   return (
     <section className="game-animal-comparison">
-      <h3>Как менялись жители</h3>
-      {alive ? (
-        <CreatureComparison
-          paused={paused}
-          before={first.traits}
-          beforeCounts={first.counts}
-          afterCounts={state.regions[island].counts}
-          after={now}
-          beforeLabel={
-            first.turn
-              ? `Первая запись · ход ${first.turn}`
-              : "Начальная популяция"
-          }
-          afterLabel={`Сейчас · ход ${state.turn}`}
-        />
+      <div className="game-specimen-heading">
+        <h3>{comparing ? "Смена поколений" : "Форма панциря"}</h3>
+        {first && (
+          <button
+            className="game-text-button"
+            onClick={() => setComparing((v) => !v)}
+          >
+            {comparing ? "К черепахам" : "Сравнить поколения"}
+          </button>
+        )}
+      </div>
+      {comparing && first ? (
+        <>
+          <CreatureComparison
+            paused={paused}
+            before={first.traits}
+            beforeCounts={first.counts}
+            afterCounts={state.regions[island].counts}
+            after={now}
+            beforeLabel={
+              first.turn
+                ? `Первая запись · ход ${first.turn}`
+                : "Начальная популяция"
+            }
+            afterLabel={`Сейчас · ход ${state.turn}`}
+          />
+
+          <p className="game-muted">
+            Сравниваем состав колонии. Каждая фигурка представляет группу
+            черепах.
+          </p>
+          <div className="game-change-list">
+            {changes.map((c) => (
+              <p key={c.name}>
+                <span>
+                  {c.name} · {c.value.toLowerCase()}
+                </span>
+                <strong>
+                  {Math.round(c.before * 100)}% → {Math.round(c.after * 100)}%
+                </strong>
+              </p>
+            ))}
+          </div>
+        </>
       ) : (
-        <p>Колония исчезла.</p>
-      )}
-      <p className="game-muted">
-        Фигурки показывают представителей популяции. Поверните их
-        перетаскиванием. В 3D-сцене видны разные представители колонии.
-      </p>
-      {alive && (
-        <div className="game-change-list">
-          {changes.map((c) => (
-            <p key={c.name}>
-              <span>
-                {c.name} · {c.value.toLowerCase()}
-              </span>
-              <strong>
-                {Math.round(c.before * 100)}% → {Math.round(c.after * 100)}%
-              </strong>
+        <>
+          <div
+            className="game-shell-picker"
+            role="group"
+            aria-label="Форма панциря"
+          >
+            {groups.map((group, i) => (
+              <button
+                key={i}
+                aria-pressed={i === form}
+                disabled={!group.total}
+                onClick={() => setForm(i)}
+              >
+                <span>{group.name}</span>
+                <strong>{Math.round((group.total * 100) / population)}%</strong>
+              </button>
+            ))}
+          </div>
+          <TortoiseStage profiles={[[representative]]} paused={paused} />
+          <div className="game-specimen-note" aria-live="polite">
+            <strong>
+              {name} панцирь · {total} из {population}
+            </strong>
+            <p>{note}</p>
+            <p className="game-specimen-food" data-shortage={!!shortage.length}>
+              {shortage.length
+                ? "Этой группе не хватает " + shortage.join(" и ") + "."
+                : "Для этой группы на ближайшее поколение пищи хватает."}
             </p>
-          ))}
-        </div>
+          </div>
+        </>
       )}
     </section>
   );

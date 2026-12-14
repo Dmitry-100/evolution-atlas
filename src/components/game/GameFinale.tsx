@@ -24,7 +24,7 @@ import { readRecords } from "../../game/storage";
 import { missionStatus } from "../../game/expedition";
 import { GameDialog } from "./GameDialog";
 import { expeditionSummary, type ExpeditionSummary } from "../../game/finale";
-import { GENERATIONS, TURNS } from "../../game/content";
+import { GENERATIONS, TURNS, tortoiseNoun } from "../../game/content";
 import type { GameState } from "../../game/types";
 import "../../styles/pages/game-finale.css";
 
@@ -182,7 +182,7 @@ export function GameFinale({
       </div>
       <dl className="game-finale-stats">
         <div>
-          <dt>Существ в финале</dt>
+          <dt>Черепах в финале</dt>
           <dd data-testid="final-population">{number(summary.population)}</dd>
           <small>В начале — {summary.initialPopulation}</small>
         </div>
@@ -253,7 +253,8 @@ export function GameFinale({
                   {crisis.before !== null && (
                     <p className="game-finale-crisis-numbers">
                       {number(crisis.before)} <ArrowRight size={12} />{" "}
-                      {number(crisis.after!)} <span>существ</span>
+                      {number(crisis.after!)}{" "}
+                      <span>{tortoiseNoun(crisis.after!)}</span>
                     </p>
                   )}
                   <p>
@@ -280,8 +281,8 @@ export function GameFinale({
               </h3>
               <p>
                 {drop
-                  ? `${number(drop.before)} → ${number(drop.after)} существ: сокращение на ${Math.round((1 - drop.after / drop.before) * 100)}%. Это итог всего хода, а не измерение воздействия одного события.`
-                  : `Зафиксированный максимум — ${number(summary.peak.population)} существ. Ни один завершённый ход не закончился снижением общей численности.`}
+                  ? `${number(drop.before)} → ${number(drop.after)} ${tortoiseNoun(drop.after)}: сокращение на ${Math.round((1 - drop.after / drop.before) * 100)}%. Это итог всего хода, а не измерение воздействия одного события.`
+                  : `Зафиксированный максимум — ${number(summary.peak.population)} ${tortoiseNoun(summary.peak.population)}. Ни один завершённый ход не закончился снижением общей численности.`}
               </p>
               <p>{summary.observation}</p>
             </article>
@@ -335,7 +336,7 @@ export function GameFinale({
               </h3>
               <p>
                 {cold
-                  ? "Сравните температуру островов и теплоизоляцию обитателей. «Убежище» смягчает температурный стресс, но не добавляет пищи."
+                  ? "Сравните температуру на островах с привычным для черепах климатом. «Убежище» смягчает температурный стресс, но не добавляет пищи."
                   : "Перед кризисом сравните запасы пищи и рационы колоний. «Новые побеги» увеличивают один источник пищи, «Мозаика жизни» перераспределяет запасы между двумя."}
               </p>
               <p>

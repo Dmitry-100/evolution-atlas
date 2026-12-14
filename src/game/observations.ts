@@ -1,6 +1,6 @@
-import { PROFILES, REGIONS, TRAITS } from "./content";
+import { PROFILES, REGIONS, SHELLS, TRAITS } from "./content";
 import { count, createGame, traitCounts } from "./engine";
-import type { GameState } from "./types";
+import type { GameState, Profile } from "./types";
 
 export function comparisonProfiles(
   counts: number[],
@@ -148,7 +148,7 @@ export function discoveryHistory(state: GameState): Discovery[] {
         href: "/genetics",
         label: "Наследование и изменчивость",
         art: "migration",
-        alt: "Разные животные прибывают на новый берег на плавучих ветвях",
+        alt: "Группа черепах выходит из прибоя на новый берег",
         source: SOURCE + "mechanisms-the-processes-of-evolution/gene-flow/",
       });
     if (report.after < report.before * 0.6)
@@ -160,7 +160,7 @@ export function discoveryHistory(state: GameState): Discovery[] {
         href: "/extinctions",
         label: "Кризисы и разнообразие",
         art: "bottleneck",
-        alt: "Немногочисленные животные возле уцелевшей зелени после засухи",
+        alt: "Черепаха у единственного ростка на растрескавшейся земле",
         source: SOURCE + "mechanisms-the-processes-of-evolution/genetic-drift/",
       });
     for (let island = 0; island < 6; island++) {
@@ -174,7 +174,7 @@ export function discoveryHistory(state: GameState): Discovery[] {
           href: "/cladogram",
           label: "Общий предок и разные ветви",
           art: "isolation",
-          alt: "Родственные животные на двух разделённых морем берегах",
+          alt: "Черепаха смотрит через пролив на соседний остров",
           source: SOURCE + "speciation/reproductive-isolation/",
         });
     }
@@ -187,11 +187,37 @@ export function discoveryHistory(state: GameState): Discovery[] {
         href: "/genetics",
         label: "Откуда берутся различия",
         art: "variation",
-        alt: "Семейная группа животных с разными размерами и шерстью",
+        alt: "Черепахи разных размеров и с разной формой панциря пасутся вместе",
         source: SOURCE + "mechanisms-the-processes-of-evolution/mutation/",
       });
   }
   return [...found.values()].sort(
     (a, b) => b.turn - a.turn || a.id.localeCompare(b.id),
+  );
+}
+
+// Pick an actual, frequent profile of each form. A mean of the other three
+// traits might describe a tortoise which is absent from this colony.
+export function shellGroups(counts: number[]) {
+  return SHELLS.map((shell, form) => {
+    let total = 0,
+      most = 0;
+    let representative: Profile | undefined;
+    counts.forEach((n, i) => {
+      if (PROFILES[i][2] !== form) return;
+      total += n;
+      if (n > most) {
+        most = n;
+        representative = PROFILES[i];
+      }
+    });
+    return { ...shell, total, representative };
+  });
+}
+
+export function dominantForm(groups: ReturnType<typeof shellGroups>) {
+  return groups.reduce(
+    (best, group, i) => (group.total > groups[best].total ? i : best),
+    0,
   );
 }
