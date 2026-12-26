@@ -12,6 +12,7 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  ATLAS_STORAGE_URI: s3://atlas.aidms.ru
   VITE_AI_API_BASE_URL: https://d5dlcp0j3qccddl8n119.628pfjdx.apigw.yandexcloud.net
   VITE_YANDEX_METRIKA_ID: ${{ vars.YANDEX_METRIKA_ID }}
   VITE_YANDEX_METRIKA_WEBVISOR: ${{ vars.YANDEX_METRIKA_WEBVISOR }}
@@ -56,37 +57,54 @@ jobs:
           ACCESS_KEY: ${{ secrets.YC_S3_ACCESS_KEY_ID }}
           SECRET_KEY: ${{ secrets.YC_S3_SECRET_ACCESS_KEY }}
         run: |
+          # Use path-style requests over TLS for the dotted bucket name.
+          umask 077
           cat > "$HOME/.s3cfg" <<EOF
           [default]
           access_key = ${ACCESS_KEY}
           secret_key = ${SECRET_KEY}
           host_base = storage.yandexcloud.net
-          host_bucket = %(bucket)s.storage.yandexcloud.net
+          host_bucket = storage.yandexcloud.net
           bucket_location = ru-central1
           use_https = True
           signature_v2 = False
           EOF
 
+      - name: Check HTTPS redirect and bucket privacy
+        run: |
+          redirect=$(curl -sS --max-time 20 -o /dev/null -w '%{redirect_url}' 'http://atlas.aidms.ru/primates?stage=homo-sapiens')
+          test "$redirect" = 'https://atlas.aidms.ru/primates?stage=homo-sapiens'
+          for query in 'list-type=2&max-keys=1' 'acl' 'website'; do
+            status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://storage.yandexcloud.net/atlas.aidms.ru/?${query}")
+            test "$status" = '403'
+          done
+
       - name: Upload dist to bucket
         run: |
-          s3cmd sync ./dist/ s3://evolution-atlas/ \
+          # Extensionless routes are managed by the next step. Keep them live during sync.
+          jq -r '.[] | select(.spaFallback) | .path | ltrimstr("/")' config/public-routes.json > "$RUNNER_TEMP/atlas-routes"
+          route_excludes=()
+          while IFS= read -r route; do
+            test -n "$route" && test -f "./dist/${route}/index.html" || exit 1
+            route_excludes+=("--exclude=$route")
+          done < "$RUNNER_TEMP/atlas-routes"
+          s3cmd sync ./dist/ "${ATLAS_STORAGE_URI}/" "${route_excludes[@]}" \
             --acl-public --guess-mime-type --no-mime-magic --delete-removed
 
       - name: Upload SPA route fallbacks
         run: |
-          jq -r '.[] | select(.spaFallback) | .path | ltrimstr("/")' config/public-routes.json | while read -r route
+          while IFS= read -r route
           do
             ROUTE_HTML="./dist/${route}/index.html"
-            test -f "$ROUTE_HTML"
-            s3cmd put "$ROUTE_HTML" "s3://evolution-atlas/${route}" \
+            s3cmd put "$ROUTE_HTML" "${ATLAS_STORAGE_URI}/${route}" \
               --acl-public \
               --mime-type=text/html \
               --add-header='Cache-Control:no-cache, must-revalidate'
-            s3cmd put "$ROUTE_HTML" "s3://evolution-atlas/${route}/index.html" \
+            s3cmd put "$ROUTE_HTML" "${ATLAS_STORAGE_URI}/${route}/index.html" \
               --acl-public \
               --mime-type=text/html \
               --add-header='Cache-Control:no-cache, must-revalidate'
-          done
+          done < "$RUNNER_TEMP/atlas-routes"
 
       - name: Set immutable cache for hashed app assets
         run: |
@@ -95,55 +113,29 @@ jobs:
             --exclude='*' \
             --include='*.js' --include='*.css' \
             --include='*.avif' --include='*.jpg' --include='*.jpeg' --include='*.png' \
-            s3://evolution-atlas/assets/ || true
+            "${ATLAS_STORAGE_URI}/assets/" || true
 
           s3cmd modify --recursive --acl-public \
             --mime-type=image/avif \
-            --exclude='*' --include='*.avif' s3://evolution-atlas/assets/ || true
+            --exclude='*' --include='*.avif' "${ATLAS_STORAGE_URI}/assets/" || true
 
       - name: Keep unhashed service files revalidatable
         run: |
           s3cmd modify --recursive --acl-public \
             --add-header='Cache-Control:public, max-age=86400, must-revalidate' \
-            s3://evolution-atlas/assets/images/social/ || true
+            "${ATLAS_STORAGE_URI}/assets/images/social/" || true
           for file in favicon.png favicon.svg apple-touch-icon.png icons.svg asset-manifest.json robots.txt sitemap.xml
           do
             s3cmd modify --acl-public \
               --add-header='Cache-Control:no-cache, must-revalidate' \
-              "s3://evolution-atlas/${file}" || true
+              "${ATLAS_STORAGE_URI}/${file}" || true
           done
 
       - name: index.html must not be cached
         run: |
           s3cmd modify --acl-public \
             --add-header='Cache-Control:no-cache, must-revalidate' \
-            s3://evolution-atlas/index.html
-
-      - name: Install and authenticate Yandex Cloud CLI
-        env:
-          YC_SA_JSON_CREDENTIALS: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
-          YC_FOLDER_ID: ${{ secrets.YC_FOLDER_ID }}
-        run: |
-          curl --fail --silent --show-error https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -a
-          export PATH="$HOME/yandex-cloud/bin:$PATH"
-          echo "$HOME/yandex-cloud/bin" >> "$GITHUB_PATH"
-          printf '%s' "$YC_SA_JSON_CREDENTIALS" > "$RUNNER_TEMP/yc-key.json"
-          yc config profile create github-actions
-          yc config set service-account-key "$RUNNER_TEMP/yc-key.json"
-          yc config set folder-id "$YC_FOLDER_ID"
-
-      - name: Purge HTML, service files and withdrawn media from CDN
-        env:
-          YC_CDN_RESOURCE_ID: ${{ secrets.YC_CDN_RESOURCE_ID }}
-        run: |
-          PURGE_PATHS="/,/index.html*,/favicon.png*,/favicon.svg*,/apple-touch-icon.png*,/icons.svg*,/asset-manifest.json*,/robots.txt*,/sitemap.xml*"
-          # Remove cached PDFs, covers and all fingerprinted poster variants.
-          PURGE_PATHS="${PURGE_PATHS},/assets/materials/*,/assets/images/cladogram/tree-of-life-poster*"
-          while read -r route
-          do
-            PURGE_PATHS="${PURGE_PATHS},/${route}*,/${route}/index.html*"
-          done < <(jq -r '.[] | select(.spaFallback) | .path | ltrimstr("/")' config/public-routes.json)
-          yc cdn cache purge --resource-id "$YC_CDN_RESOURCE_ID" --path "$PURGE_PATHS"
+            "${ATLAS_STORAGE_URI}/index.html"
 
       - name: Verify production routes, cache headers and AI endpoints
         env:
@@ -165,10 +157,10 @@ jobs:
           done
           curl --fail --silent https://atlas.aidms.ru/robots.txt | grep -q 'Sitemap: https://atlas.aidms.ru/sitemap.xml'
           curl --fail --silent https://atlas.aidms.ru/sitemap.xml | grep -q '<loc>https://atlas.aidms.ru/genetics</loc>'
-          HTML_CACHE=$(curl --silent --head https://atlas.aidms.ru/ | tr -d '\r' | awk 'BEGIN{IGNORECASE=1} /^cache-control:/{print substr($0,16)}')
+          HTML_CACHE=$(curl --silent --head https://atlas.aidms.ru/ | tr -d '\r' | awk 'tolower($1)=="cache-control:" {$1=""; print}')
           echo "$HTML_CACHE" | grep -Eqi 'no-cache|must-revalidate'
           HASHED_ASSET=$(grep -Eo '/assets/[^" ]+\.(js|css)' "$PRODUCTION_HOME_HTML" | head -1)
-          ASSET_CACHE=$(curl --silent --head "https://atlas.aidms.ru${HASHED_ASSET}" | tr -d '\r' | awk 'BEGIN{IGNORECASE=1} /^cache-control:/{print substr($0,16)}')
+          ASSET_CACHE=$(curl --silent --head "https://atlas.aidms.ru${HASHED_ASSET}" | tr -d '\r' | awk 'tolower($1)=="cache-control:" {$1=""; print}')
           echo "$ASSET_CACHE" | grep -q 'max-age=31536000'
           echo "$ASSET_CACHE" | grep -q 'immutable'
           curl --fail-with-body --silent \

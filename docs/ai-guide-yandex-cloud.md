@@ -87,10 +87,11 @@ yc serverless function version set-tag --id <previous-version-id> --tag producti
 - `YC_API_GATEWAY_ID`
 - `YC_API_GATEWAY_URL`
 - `YC_SWS_SECURITY_PROFILE_ID`
-- `YC_CDN_RESOURCE_ID`
 - `YC_S3_ACCESS_KEY_ID`
 - `YC_S3_SECRET_ACCESS_KEY`
 
 ## Frontend cache и post-deploy проверки
 
-Frontend workflow берет маршруты из `config/public-routes.json`, выставляет годовой immutable cache для хешированных assets, `no-cache` для HTML, выборочно очищает CDN и проверяет canonical domain, прямые SPA-ссылки, cache headers и оба AI endpoint.
+Сайт работает на статическом хостинге Yandex Object Storage в бакете `atlas.aidms.ru`. До первой публикации настройте для бакета главную страницу `index.html`, публичное чтение отдельных файлов, HTTPS и CNAME на `atlas.aidms.ru.website.yandexcloud.net`. Оставьте список файлов и настройки бакета закрытыми. Сервисному аккаунту для S3 нужен доступ к этому бакету. Используйте отдельный бакет для сайта, поскольку `s3cmd sync --delete-removed` удаляет устаревшие файлы.
+
+Сценарий публикации читает маршруты из `config/public-routes.json`. Для каждого раздела он сохраняет HTML по двум адресам, например `/genetics` и `/genetics/index.html`. Для HTML действует `no-cache, must-revalidate`, для файлов с хешем в имени — `public, max-age=31536000, immutable`. После публикации сценарий проверяет прямые ссылки, канонические адреса, заголовки кеширования и оба API через отдельный API Gateway.

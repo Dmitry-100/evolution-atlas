@@ -73,7 +73,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Frontend выкладывает `.github/workflows/deploy-yc.yml` после успешных desktop/mobile e2e. Backend выкладывает `.github/workflows/deploy-yc-backend.yml`: ZIP → `candidate` → прямые smoke-тесты → тег `production` → обновление Gateway. Секрет модели хранится только в Lockbox.
+Сценарий `.github/workflows/deploy-yc-backend.yml` проверяет новые версии функций перед переводом в `production` и обновляет API Gateway. Секрет модели хранится только в Lockbox. После успешной проверки серверной части `.github/workflows/deploy-yc.yml` публикует сайт в бакете `atlas.aidms.ru` на Yandex Object Storage. Список объектов и настройки бакета закрыты.
 
 ## Источники
 
